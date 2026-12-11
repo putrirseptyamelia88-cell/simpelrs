@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SIMPEL RS – Prototipe</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: formal, klinis, tenang — panel kerja kepatuhan rumah sakit
+   IDEA: register perizinan + papan kendali early warning (seperti buku register legalitas yang hidup)
+   PICTURE: "landasan waktu" 90 hari — batang sisa masa berlaku setiap dokumen, berwarna per tingkat prioritas
+   COLOUR and TYPE: putih, sidebar navy, aksen teal; tingkat navy/teal/emas/oranye/merah; Manrope
+   LAYOUT: sidebar menu, bilah atas dengan jam simulasi, konten modul; menumpuk di bawah 900px */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d141d);--ink:light-dark(#122033,#e6ecf3);--mut:light-dark(#5a6878,#9aa8b8);--line:light-dark(#e3e8ee,#243142);--card:light-dark(#f7f9fb,#131d29);--side:light-dark(#11294a,#0a1a2e);--navy:light-dark(#1d4e89,#8fb6ea);--teal:light-dark(#0d7377,#4cc3bf);--gold:light-dark(#a87a06,#e6b94c);--orange:light-dark(#c4521a,#f08a4b);--red:light-dark(#b42318,#f37264);--ok:light-dark(#1f7a4d,#5fcf95)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.15;margin:0;text-wrap:balance}h1{font-size:clamp(24px,3vw,32px);font-weight:800}h2{font-size:19px;font-weight:700}h3{font-size:16px;font-weight:700}
+button,select,input,textarea{font:inherit;color:inherit}
+.btn{min-height:40px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600;font-size:14px}
+.btn:hover{border-color:var(--teal)}.btn.pri{background:var(--teal);border-color:var(--teal);color:#fff}.btn.dan{background:var(--red);border-color:var(--red);color:#fff}.btn.sm{min-height:34px;padding:5px 10px;font-size:13px}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:99px;font-size:12.5px;font-weight:700;white-space:nowrap;color:var(--c,var(--mut));background:color-mix(in srgb,var(--c,var(--mut)) 13%,transparent)}
+[data-p=Kritis]{--c:var(--red)}[data-p=Mendesak]{--c:var(--orange)}[data-p=Tinggi]{--c:var(--gold)}[data-p=Sedang]{--c:var(--teal)}[data-p=Informasi]{--c:var(--navy)}[data-p=ok]{--c:var(--ok)}
+.mut{color:var(--mut)}.sm-t{font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;font-size:12.5px;color:var(--mut);font-weight:700;padding:8px 10px;border-bottom:1px solid var(--line)}td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut);font-size:12px}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<style>
+.app{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100vh}
+.side{background:var(--side);color:#dfe8f3;padding:22px 14px;position:sticky;top:0;height:100vh;overflow:auto}
+.brand{padding:0 8px 18px}.brand b{font-size:22px;font-weight:800;color:#fff;letter-spacing:-.01em}.brand b i{font-style:normal;color:#5fd0cb}.brand div{font-size:12.5px;opacity:.75}
+.nav a{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 10px;border-radius:8px;color:#dfe8f3;text-decoration:none;font-size:14.5px;font-weight:600}
+.nav a:hover{background:#ffffff14}.nav a.on{background:#5fd0cb22;color:#fff;box-shadow:inset 3px 0 #5fd0cb}
+.nav .n{font-size:11.5px;background:#f37264;color:#fff;border-radius:99px;padding:1px 7px}
+.who{margin-top:18px;padding:12px 8px;border-top:1px solid #ffffff22;font-size:12.5px}.who select{width:100%;margin-top:6px;min-height:40px;background:#ffffff12;color:#fff;border:1px solid #ffffff33;border-radius:8px;padding:6px}
+.who option{color:#122033}
+.top{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;padding:14px max(3vw,16px);border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+.clock{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13.5px}.clock b{font-size:15px}
+.wrap{padding:22px max(3vw,16px) 60px;max-width:1280px}
+@media(max-width:900px){.app{grid-template-columns:1fr}.side{position:static;height:auto;padding:14px}.brand{padding-bottom:8px}.nav{display:flex;overflow-x:auto;gap:4px}.nav a{flex:none}.who{display:flex;gap:10px;align-items:center;margin-top:8px;padding:8px 0 0}.who select{margin:0;width:auto}}
+</style>
+<div class="app">
+<aside class="side">
+  <div class="brand"><b>SIMPEL <i>RS</i></b><div>Sistem Informasi Monitoring Perizinan dan Legalitas Rumah Sakit · RS Panti Rapih</div></div>
+  <nav class="nav" id="nav"></nav>
+  <div class="who"><span>Masuk sebagai</span><select id="role"></select></div>
+</aside>
+<main>
+  <header class="top">
+    <div><span class="mut sm-t">Prototipe · data simulasi</span><h2 id="vt">Dashboard</h2></div>
+    <div class="clock"><span class="mut">Tanggal sistem</span> <b id="today"></b>
+      <button class="btn sm" data-clk="1">+1 hari</button><button class="btn sm" data-clk="7">+7 hari</button><button class="btn sm" data-clk="30">+30 hari</button><button class="btn sm" data-clk="0">Hari ini</button></div>
+  </header>
+  <div class="wrap" id="view"></div>
+</main>
+</div>
+
+<style>
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:16px 0 22px}
+.kpi{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--card)}.kpi b{display:block;font-size:clamp(26px,3vw,32px);font-weight:800;line-height:1.1;color:var(--c,var(--ink))}.kpi span{font-size:13px;color:var(--mut)}
+.grid2{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:22px}@media(max-width:1000px){.grid2{grid-template-columns:1fr}}
+.panel{border:1px solid var(--line);border-radius:14px;padding:18px;background:var(--bg)}.panel>h2{margin-bottom:4px}.panel>.mut{margin:0 0 14px;font-size:13.5px}
+.run{display:grid;grid-template-columns:minmax(120px,34%) minmax(0,1fr);gap:4px 12px;align-items:center}
+.run .lb{font-size:13px;line-height:1.25;padding:5px 0}.run .lb small{display:block;color:var(--mut);font-size:12px}
+.trk{position:relative;height:22px;background:repeating-linear-gradient(90deg,transparent 0 calc(33.333% - 1px),var(--line) calc(33.333% - 1px) 33.333%);border-left:2px solid var(--ink)}
+.bar{position:absolute;left:0;top:4px;bottom:4px;border-radius:0 5px 5px 0;background:var(--c);min-width:4px}
+.trk em{position:absolute;top:2px;font-style:normal;font-size:12px;font-weight:700;white-space:nowrap;color:var(--c);padding-left:6px}
+.axis{display:flex;justify-content:space-between;font-size:11.5px;color:var(--mut);margin-top:4px}
+.scen{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}
+.wl{display:grid;gap:10px}
+.wc{border:1px solid var(--line);border-left:4px solid var(--c);border-radius:10px;padding:12px 14px;cursor:pointer;background:var(--bg);text-align:left;width:100%}
+.wc:hover{background:var(--card)}.wc .hd{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:12.5px;color:var(--mut)}.wc h3{margin:6px 0 4px}.wc p{margin:0;font-size:13.5px;color:var(--mut)}
+.esc{color:var(--red);font-weight:700}
+.rd{display:grid;gap:12px}.rd .row{display:grid;grid-template-columns:120px minmax(0,1fr) 48px;gap:10px;align-items:center;font-size:14px}
+.meter{height:10px;border-radius:99px;background:var(--line);overflow:hidden}.meter i{display:block;height:100%;background:var(--c)}
+.rd .row b{text-align:right}.flag{font-size:12px;color:var(--red);font-weight:700;grid-column:2/4;margin-top:-6px}
+</style>
+
+<style>
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 16px}
+.chip{min-height:36px;padding:5px 12px;border-radius:99px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-size:13.5px;font-weight:600}.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.inp{min-height:40px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+.card{border:1px solid var(--line);border-radius:14px;padding:16px;background:var(--bg);display:flex;flex-direction:column;gap:10px}
+.card .meta{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:13.5px}.card .meta span{color:var(--mut)}
+.card .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:6px}
+.note{font-size:13px;padding:9px 11px;border-radius:8px;background:color-mix(in srgb,var(--c,var(--gold)) 11%,transparent);border-left:3px solid var(--c,var(--gold))}
+.docs{display:flex;flex-wrap:wrap;gap:5px}
+.intro{max-width:760px;color:var(--mut);margin:6px 0 0;font-size:14.5px}
+</style>
+
+<style>
+.modal{position:fixed;inset:0;background:#0b1422aa;display:grid;place-items:center;padding:16px;z-index:20}
+.modal[hidden]{display:none}
+.mbox{background:var(--bg);border-radius:16px;max-width:680px;width:100%;max-height:92vh;overflow:auto;padding:22px;box-shadow:0 20px 60px #0006}
+.mbox label{display:block;font-size:13px;font-weight:700;margin:12px 0 4px}.mbox .inp,.mbox select,.mbox textarea{width:100%}
+.mbox textarea{min-height:80px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px}
+.mfoot{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:18px}
+.steps{display:flex;gap:4px;margin:14px 0}.steps div{flex:1;font-size:12px;font-weight:700;text-align:center;padding:6px 2px;border-radius:6px;background:var(--card);color:var(--mut)}.steps .on{background:var(--teal);color:#fff}.steps .dn{background:color-mix(in srgb,var(--teal) 18%,transparent);color:var(--teal)}
+.log{list-style:none;padding:0;margin:8px 0 0;font-size:13px;border-left:2px solid var(--line)}.log li{padding:4px 0 6px 12px}.log li span{color:var(--mut);font-size:12px;display:block}
+.imp{display:grid;gap:8px;margin-top:10px}.imp div{border:1px solid var(--line);border-left:4px solid var(--c);border-radius:8px;padding:8px 10px;font-size:13.5px}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .25s;z-index:30;max-width:90vw}
+#toast.on{opacity:1}
+</style>
+<div class="modal" id="modal" hidden><div class="mbox" role="dialog" aria-modal="true" id="mbox"></div></div>
+<div id="toast"></div>
+
+<script>
+{
+const DAY=864e5,KEY='simpelrs-proto-v1';
+const real=new Date();real.setHours(0,0,0,0);
+const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=s=>s?parse(s).toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'}):'—';
+const PR=['Kritis','Mendesak','Tinggi','Sedang','Informasi'];
+const DUE={Kritis:2,Mendesak:5,Tinggi:7,Sedang:14,Informasi:30};
+const ROLES=['Direksi','IPP','SDM','PPR','Tim Perizinan','IPSRS / Elektromedis','Sekretariat Direksi','Kepala Unit','ITI'];
+const RUANG=[{n:'Radiologi 1',rad:1},{n:'Radiologi 2',rad:1},{n:'Radiologi 3 (baru)',rad:0},{n:'Cath Lab',rad:1},{n:'Kamar Operasi 3',rad:1},{n:'ICU',rad:0},{n:'IGD',rad:0},{n:'Hemodialisis',rad:0}];
+const UNITS=['Radiologi','Cath Lab','Kamar Operasi','IGD','ICU','Hemodialisis','Rawat Inap','Rawat Jalan','IPSRS','Komite PPI','K3RS','Direksi'];
+const SVC=[
+ {n:'Radiologi',sdm:['S01','S08','S02','S03'],izin:['I01','I02'],alat:['A01','A02'],sk:['K01']},
+ {n:'Cath Lab',sdm:['S05','S03'],izin:['I03'],alat:['A03'],sk:['K01']},
+ {n:'Kamar Operasi',sdm:['S07'],izin:['I05'],alat:['A05'],sk:['K04']},
+ {n:'IGD',sdm:['S06'],izin:[],alat:['A06'],sk:['K04']},
+ {n:'ICU',sdm:['S10'],izin:['I04'],alat:['A04','A07'],sk:['K02']},
+ {n:'Hemodialisis',sdm:['S09'],izin:[],alat:['A08'],sk:['K02']}];
+
+function seed(){const d=n=>iso(addD(real,n));return{v:1,offset:0,user:'Tim Perizinan',seq:0,tickets:[],audit:[],notif:[],
+ sdm:[
+ {id:'S01',nama:'dr. Andreas Wibowo, Sp.Rad.',jab:'Dokter Spesialis Radiologi',unit:'Radiologi',st:'Aktif',dok:[{j:'SIP',no:'503/0412/SIP-DS/2021',exp:d(19)},{j:'STR',no:'Berlaku seumur hidup',exp:null}]},
+ {id:'S02',nama:'Bambang Sutrisno, S.Tr.Rad.',jab:'Petugas Proteksi Radiasi (PPR)',unit:'Radiologi',st:'Aktif',dok:[{j:'SIB PPR',no:'SIB/PPR/0871/2023',exp:d(210)},{j:'SIP',no:'503/1120/SIP-RAD/2022',exp:d(330)}]},
+ {id:'S03',nama:'Christina Dewi, A.Md.Rad.',jab:'Petugas Proteksi Radiasi (PPR)',unit:'Radiologi',st:'Aktif',dok:[{j:'SIB PPR',no:'SIB/PPR/0934/2022',exp:d(48)},{j:'SIP',no:'503/0988/SIP-RAD/2022',exp:d(270)}]},
+ {id:'S04',nama:'Yohanes Prasetyo, S.T.',jab:'Elektromedis',unit:'IPSRS',st:'Aktif',dok:[{j:'Sertifikat Kompetensi',no:'SKK-EM/2024/221',exp:d(120)}]},
+ {id:'S05',nama:'dr. Maria Lestari, Sp.JP(K)',jab:'Dokter Spesialis Jantung',unit:'Cath Lab',st:'Aktif',dok:[{j:'SIP',no:'503/0277/SIP-DS/2021',exp:d(82)}]},
+ {id:'S06',nama:'Ns. Agnes Purwanti, S.Kep.',jab:'Kepala Ruang IGD',unit:'IGD',st:'Aktif',dok:[{j:'SIP',no:'503/2210/SIPP/2023',exp:d(300)},{j:'Sertifikat BTCLS',no:'BTCLS/24/0912',exp:d(26)}]},
+ {id:'S07',nama:'dr. Fransiskus Hadi, Sp.An.',jab:'Dokter Spesialis Anestesi',unit:'Kamar Operasi',st:'Aktif',dok:[{j:'SIP',no:'503/0154/SIP-DS/2021',exp:d(5)}]},
+ {id:'S08',nama:'Theresia Ayu, S.Tr.Rad.',jab:'Radiografer',unit:'Radiologi',st:'Aktif',dok:[{j:'SIP',no:'503/1301/SIP-RAD/2021',exp:d(-3)}]},
+ {id:'S09',nama:'dr. Paulus Santoso, Sp.PD-KGH',jab:'Konsultan Ginjal Hipertensi',unit:'Hemodialisis',st:'Aktif',dok:[{j:'SIP',no:'503/0090/SIP-DS/2022',exp:d(400)},{j:'Sertifikat Pelatihan HD',no:'HD/PERNEFRI/0332',exp:d(150)}]},
+ {id:'S10',nama:'Ns. Veronika Sari, S.Kep.',jab:'IPCN',unit:'Komite PPI',st:'Aktif',dok:[{j:'SIP',no:'503/1876/SIPP/2023',exp:d(250)}]},
+ {id:'S11',nama:'Ignatius Rudi, S.K.M.',jab:'Ahli K3 Rumah Sakit',unit:'K3RS',st:'Aktif',dok:[{j:'Sertifikat Ahli K3',no:'K3/AU/2022/554',exp:d(28)}]},
+ {id:'S12',nama:'dr. Benedikta Ratna, M.Kes.',jab:'Wakil Direktur Pelayanan Medis',unit:'Direksi',st:'Aktif',dok:[{j:'SIP',no:'503/0031/SIP-DU/2020',exp:d(500)}]},
+ {id:'S13',nama:'Stefanus Adi, A.Md.Rad.',jab:'Radiografer (bersertifikat PPR)',unit:'Radiologi',st:'Aktif',dok:[{j:'SIB PPR',no:'SIB/PPR/1102/2024',exp:d(700)},{j:'SIP',no:'503/1550/SIP-RAD/2024',exp:d(600)}]}],
+ izin:[
+ {id:'I01',alat:'A01',no:'IP-RD/0412/2024',ruang:'Radiologi 2',exp:d(240),ppr:['S02','S03'],ev:false},
+ {id:'I02',alat:'A02',no:'IP-RD/0198/2022',ruang:'Radiologi 1',exp:d(25),ppr:['S02'],ev:false},
+ {id:'I03',alat:'A03',no:'IP-RI/0077/2023',ruang:'Cath Lab',exp:d(150),ppr:['S03'],ev:false},
+ {id:'I04',alat:'A04',no:'IP-RD/0233/2023',ruang:'ICU',exp:d(70),ppr:['S02'],ev:false},
+ {id:'I05',alat:'A05',no:'IP-RI/0151/2022',ruang:'Kamar Operasi 3',exp:d(6),ppr:['S03'],ev:false}],
+ alat:[
+ {id:'A01',nama:'CT Scan 128 Slice',ruang:'Radiologi 2',izin:'I01',kal:d(160),st:'Laik'},
+ {id:'A02',nama:'X-Ray Fixed',ruang:'Radiologi 1',izin:'I02',kal:d(95),st:'Laik'},
+ {id:'A03',nama:'Angiografi (Cath Lab)',ruang:'Cath Lab',izin:'I03',kal:d(210),st:'Laik'},
+ {id:'A04',nama:'Mobile X-Ray',ruang:'ICU',izin:'I04',kal:d(55),st:'Laik'},
+ {id:'A05',nama:'C-Arm',ruang:'Kamar Operasi 3',izin:'I05',kal:d(130),st:'Laik'},
+ {id:'A06',nama:'Defibrillator',ruang:'IGD',izin:null,kal:d(-4),st:'Laik'},
+ {id:'A07',nama:'Ventilator',ruang:'ICU',izin:null,kal:d(40),st:'Laik'},
+ {id:'A08',nama:'Mesin Hemodialisis #3',ruang:'Hemodialisis',izin:null,kal:d(100),st:'Laik'}],
+ sk:[
+ {id:'K01',nama:'Tim Proteksi Radiasi',no:'112/SK/DIR/RSPR/VI/2025',tgl:d(-180),exp:d(185),ang:[{id:'S01',peran:'Ketua'},{id:'S02',peran:'PPR'},{id:'S03',peran:'PPR'},{id:'S04',peran:'Anggota (Elektromedis)'}]},
+ {id:'K02',nama:'Komite Pencegahan dan Pengendalian Infeksi',no:'045/SK/DIR/RSPR/I/2024',tgl:d(-700),exp:d(20),ang:[{id:'S12',peran:'Ketua'},{id:'S10',peran:'IPCN'},{id:'S09',peran:'Anggota'}]},
+ {id:'K03',nama:'Tim K3RS',no:'201/SK/DIR/RSPR/XII/2023',tgl:d(-740),exp:d(-10),ang:[{id:'S12',peran:'Ketua'},{id:'S11',peran:'Sekretaris'},{id:'S04',peran:'Anggota'}]},
+ {id:'K04',nama:'Tim Code Blue',no:'078/SK/DIR/RSPR/II/2025',tgl:d(-300),exp:d(60),ang:[{id:'S07',peran:'Ketua'},{id:'S06',peran:'Koordinator'},{id:'S10',peran:'Anggota'}]},
+ {id:'K05',nama:'Tim Kendali Mutu dan Kendali Biaya',no:'133/SK/DIR/RSPR/VII/2025',tgl:d(-150),exp:d(300),ang:[{id:'S12',peran:'Ketua'},{id:'S05',peran:'Anggota'},{id:'S09',peran:'Anggota'}]}]}}
+
+let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||S.v!==1)S=seed();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const today=()=>addD(real,S.offset);const tISO=()=>iso(today());
+const days=s=>Math.round((parse(s)-today())/DAY);
+const tier=d=>d<=0?'Kritis':d<=7?'Mendesak':d<=30?'Tinggi':d<=60?'Sedang':d<=90?'Informasi':null;
+const expLbl=s=>{const d=days(s);return d<0?`lewat ${-d} hari`:d===0?'habis hari ini':`${d} hari lagi`};
+const sd=id=>S.sdm.find(x=>x.id===id),al=id=>S.alat.find(x=>x.id===id),iz=id=>S.izin.find(x=>x.id===id),sk=id=>S.sk.find(x=>x.id===id);
+const act=id=>sd(id)?.st==='Aktif';
+const stamp=()=>`${fmt(tISO())} ${new Date().toTimeString().slice(0,5)}`;
+const pill=(p,t)=>`<span class="pill" data-p="${p}">${esc(t||p)}</span>`;
+function audit(aksi,obj,seb,ses){S.audit.unshift({w:stamp(),u:S.user,aksi,obj,seb:seb||'—',ses:ses||'—'})}
+function notify(t,to,msg){const ch=['Dashboard','Email internal'];if(t.prio==='Kritis'||t.prio==='Mendesak')ch.push('WhatsApp Gateway');S.notif.unshift({w:stamp(),tk:t.id,to,ch:ch.join(' · '),msg,p:t.prio})}
+function logT(t,m){t.log.push({w:stamp(),u:S.user,m})}
+function newTicket(o){S.seq++;const t={id:`EWS-${tISO().slice(0,7).replace('-','')}-${String(S.seq).padStart(3,'0')}`,st:'Terbuka',lvl:0,created:tISO(),log:[],bukti:'',...o};
+ const due=iso(addD(today(),DUE[t.prio]));t.due=t.exp&&t.exp>tISO()&&t.exp<due?t.exp:due;
+ logT(t,`Warning dibuat otomatis (${t.kind==='Waktu'?'berbasis waktu':'berbasis perubahan data'}).`);
+ notify(t,t.pic,`${t.title}`);if(t.prio==='Kritis'){notify(t,'Direksi (pejabat berwenang)','Notifikasi segera tanpa menunggu eskalasi rutin');logT(t,'Notifikasi segera kepada Direksi karena berpotensi mengganggu legalitas pelayanan/keselamatan pasien.')}
+ S.tickets.unshift(t);return t}
+
+function timeItems(){const o=[];
+ S.sdm.filter(s=>s.st==='Aktif').forEach(s=>s.dok.forEach(k=>{if(!k.exp)return;o.push({ref:`SDM:${s.id}:${k.j}`,exp:k.exp,cat:k.j==='SIB PPR'?'SDM → BAPETEN':'SDM → Legalitas',title:`${k.j} ${s.nama}`,detail:`${s.jab}, ${s.unit}. Nomor ${k.no}.`,action:k.j==='SIB PPR'?'Ajukan perpanjangan Surat Izin Bekerja PPR dan pastikan setiap izin pemanfaatan tetap memiliki PPR aktif.':k.j==='SIP'?'Koordinasikan perpanjangan SIP dan evaluasi jadwal praktik serta kewenangan klinis.':'Jadwalkan pembaruan sertifikat sebelum masa berlaku habis.',pic:k.j==='SIB PPR'?'SDM & PPR':'SDM & Pelayanan Medis',unit:s.unit,label:s.nama,kind2:k.j})}));
+ S.izin.forEach(z=>o.push({ref:`IZN:${z.id}`,exp:z.exp,cat:'Perizinan → BAPETEN',title:`Izin BAPETEN ${al(z.alat).nama}`,detail:`Izin ${z.no}, lokasi ${z.ruang}.`,action:'Siapkan dokumen perpanjangan izin pemanfaatan melalui sistem perizinan BAPETEN dan verifikasi kelengkapan PPR serta uji kesesuaian.',pic:'Tim Perizinan & PPR',unit:'Radiologi',label:al(z.alat).nama,kind2:'Izin BAPETEN'}));
+ S.alat.forEach(a=>o.push({ref:`KAL:${a.id}`,exp:a.kal,cat:'Alat → Kalibrasi',title:`Kalibrasi ${a.nama}`,detail:`Alat tercatat di ${a.ruang}.`,action:'Evaluasi kelayakan penggunaan dan jadwalkan kalibrasi ulang.',pic:'IPSRS / Elektromedis',unit:a.ruang,label:a.nama,kind2:'Kalibrasi'}));
+ S.sk.forEach(k=>o.push({ref:`SK:${k.id}`,exp:k.exp,cat:'SK Tim → Masa berlaku',title:`SK ${k.nama}`,detail:`SK ${k.no}, terbit ${fmt(k.tgl)}.`,action:'Lakukan evaluasi kinerja tim dan siapkan konsep SK pembaruan untuk ditandatangani Direktur.',pic:'Sekretariat Direksi',unit:k.nama,label:k.nama,kind2:'SK Tim'}));
+ return o}
+
+function scan(){timeItems().forEach(it=>{const p=tier(days(it.exp));if(!p)return;const key=`T:${it.ref}:${it.exp}`;const t=S.tickets.find(x=>x.key===key);
+  if(!t)newTicket({key,kind:'Waktu',prio:p,ref:it.ref,exp:it.exp,cat:it.cat,title:it.title,detail:it.detail,action:it.action,pic:it.pic,unit:it.unit});
+  else if(t.st!=='Selesai'&&t.prio!==p){logT(t,`Prioritas diperbarui: ${t.prio} → ${p}.`);t.prio=p;notify(t,t.pic,`Prioritas naik menjadi ${p}: ${t.title}`);if(p==='Kritis')notify(t,'Direksi (pejabat berwenang)','Dokumen kedaluwarsa')}});
+ S.tickets.forEach(t=>{if(t.st==='Selesai')return;const age=Math.round((today()-parse(t.created))/DAY);let l=0;
+  if(t.st==='Terbuka'&&age>=1)l=1;if((t.prio==='Kritis'&&t.st==='Terbuka'&&age>=1)||tISO()>t.due)l=2;
+  if(l>t.lvl){t.lvl=l;const to=l===1?`Kepala unit ${t.unit}`:'Manajemen / Direksi';logT(t,`Eskalasi ke ${to} (${l===1?'belum direspons 1 × 24 jam':'warning kritis belum ditangani atau melewati target'}).`);notify(t,to,`Eskalasi: ${t.title}`)}})}
+
+function toVerif(ref,bukti){S.tickets.filter(t=>t.ref===ref&&t.st!=='Selesai').forEach(t=>{t.st='Verifikasi';t.bukti=bukti;logT(t,`Bukti tindak lanjut tercatat: ${bukti}. Menunggu verifikasi.`)})}
+function closeT(t){t.st='Selesai';t.closed=tISO();logT(t,'Disetujui verifikator. Warning ditutup; riwayat tersimpan di audit trail.');
+ if(t.ref.startsWith('IZNEV:')){const z=iz(t.ref.slice(6));if(z&&!S.tickets.some(x=>x!==t&&x.ref===t.ref&&x.st!=='Selesai'))z.ev=false}
+ if(t.ref.startsWith('MUT:')){const a=al(t.ref.slice(4));if(a&&a.pindah){const seb=a.ruang;a.ruang=a.pindah;if(a.izin){const z=iz(a.izin);z.ruang=a.pindah;z.ev=false}audit('Mutasi alat disetujui',a.nama,seb,a.ruang);delete a.pindah}}
+ audit('Tutup warning',t.id,'Verifikasi','Selesai')}
+
+/* ---------- penilaian kesiapan ---------- */
+function worst(list){return list.reduce((a,b)=>({fail:2,warn:1,ok:0}[b.s]>{fail:2,warn:1,ok:0}[a.s]?b:a),{s:'ok',m:'Sesuai'})}
+function cSdm(id){const s=sd(id);if(s.st!=='Aktif')return{s:'fail',m:`${s.st}`};return worst(s.dok.filter(k=>k.exp).map(k=>{const d=days(k.exp);return d<=0?{s:'fail',m:`${k.j} kedaluwarsa`}:d<=30?{s:'warn',m:`${k.j} ${d} hari lagi`}:{s:'ok',m:'Sesuai'}}))}
+function cIzin(id){const z=iz(id),d=days(z.exp),n=z.ppr.filter(act).length;if(d<=0)return{s:'fail',m:'Izin kedaluwarsa'};if(!n)return{s:'fail',m:'Tidak ada PPR aktif'};if(z.ev)return{s:'warn',m:'Perlu evaluasi perizinan'};if(d<=30)return{s:'warn',m:`Izin ${d} hari lagi`};return{s:'ok',m:'Sesuai'}}
+function cAlat(id){const a=al(id),d=days(a.kal);if(a.st!=='Laik')return{s:'fail',m:'Tidak laik pakai'};if(d<=0)return{s:'fail',m:'Kalibrasi kedaluwarsa'};if(a.pindah)return{s:'warn',m:'Mutasi lokasi diajukan'};if(d<=30)return{s:'warn',m:`Kalibrasi ${d} hari lagi`};return{s:'ok',m:'Sesuai'}}
+function cSk(id){const k=sk(id),d=days(k.exp),off=k.ang.filter(a=>!act(a.id));if(d<=0)return{s:'fail',m:'SK kedaluwarsa'};if(off.some(a=>a.peran==='Ketua'))return{s:'fail',m:'Ketua tim tidak aktif'};if(off.length)return{s:'warn',m:'Anggota tidak aktif'};if(d<=30)return{s:'warn',m:`SK ${d} hari lagi`};return{s:'ok',m:'Sesuai'}}
+function svcEval(v){const it=[...v.sdm.map(i=>({g:'SDM',n:sd(i).nama,...cSdm(i)})),...v.izin.map(i=>({g:'Izin',n:`Izin BAPETEN ${al(iz(i).alat).nama}`,...cIzin(i)})),...v.alat.map(i=>({g:'Alat',n:al(i).nama,...cAlat(i)})),...v.sk.map(i=>({g:'SK Tim',n:`SK ${sk(i).nama}`,...cSk(i)}))];
+ const ok=it.filter(x=>x.s!=='fail').length;return{it,pct:Math.round(ok/it.length*100),fail:it.filter(x=>x.s==='fail').length,warn:it.filter(x=>x.s==='warn').length}}
+const sCol=s=>s==='fail'?'Kritis':s==='warn'?'Tinggi':'ok';
+const sTxt=s=>s==='fail'?'Perlu tindak lanjut':s==='warn'?'Perlu perhatian':'Sesuai';
+
+/* ---------- UI dasar ---------- */
+const V={dashboard:'Dashboard',ews:'Early Warning Center',sdm:'SDM',bapeten:'Perizinan BAPETEN',sktim:'SK Tim',alat:'Peralatan & Kalibrasi',kesiapan:'Kesiapan Pelayanan',aturan:'Aturan & Matriks',audit:'Audit Trail'};
+const $=s=>document.querySelector(s);const view=$('#view');
+let F={p:'Semua',st:'Aktif',mine:false,q:''};
+function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2600)}
+const openT=()=>S.tickets.filter(t=>t.st!=='Selesai');
+function mine(t){const k={Direksi:'',IPP:'','IPSRS / Elektromedis':'Elektromedis','Kepala Unit':'Kepala'}[S.user];return k===''||t.pic.includes(k??S.user)||(S.user==='Kepala Unit'&&t.lvl>=1)}
+function nav(){const cur=location.hash.slice(1)||'dashboard';const n=openT().filter(t=>t.prio==='Kritis').length;
+ $('#nav').innerHTML=Object.entries(V).map(([k,v])=>`<a href="#${k}" class="${k===cur?'on':''}">${v}${k==='ews'&&n?`<span class="n">${n}</span>`:''}</a>`).join('');
+ $('#role').innerHTML=ROLES.map(r=>`<option ${r===S.user?'selected':''}>${r}</option>`).join('');
+ $('#today').textContent=fmt(tISO())+(S.offset?` (+${S.offset} hari)`:'')}
+function render(){scan();save();nav();const cur=location.hash.slice(1);const k=V[cur]?cur:'dashboard';$('#vt').textContent=V[k];view.innerHTML=R[k]();bindView(k)}
+
+function wcard(t){const lv=t.lvl===2?'<span class="esc">Eskalasi manajemen</span>':t.lvl===1?'<span class="esc">Eskalasi kepala unit</span>':'';
+ return `<button class="wc" data-p="${t.prio}" style="border-left-color:var(--c)" data-tk="${t.id}"><div class="hd">${pill(t.prio)}<span>${esc(t.cat)}</span><span>${t.id}</span><span>${esc(t.st)}</span>${lv}</div><h3>${esc(t.title)}${t.exp?` <span class="mut sm-t">· ${expLbl(t.exp)}</span>`:''}</h3><p>PIC: ${esc(t.pic)} · Target ${fmt(t.due)}</p></button>`}
+
+const R={};
+R.dashboard=()=>{const o=openT(),kr=o.filter(t=>t.prio==='Kritis'),esc2=o.filter(t=>t.lvl>0);
+ const izNeed=S.izin.filter(z=>days(z.exp)<=90||z.ev||!z.ppr.some(act)).length,skNeed=S.sk.filter(k=>cSk(k.id).s!=='ok'||days(k.exp)<=90).length;
+ const doc30=S.sdm.filter(s=>s.st==='Aktif').flatMap(s=>s.dok).filter(k=>k.exp&&days(k.exp)<=30).length;
+ const runs=timeItems().map(i=>({...i,d:days(i.exp)})).filter(i=>i.d<=90).sort((a,b)=>a.d-b.d);
+ const top=o.slice().sort((a,b)=>PR.indexOf(a.prio)-PR.indexOf(b.prio)||b.lvl-a.lvl).slice(0,6);
+ return `<h1>${kr.length?`${kr.length} warning kritis memerlukan keputusan segera`:'Tidak ada warning kritis hari ini'}</h1>
+ <p class="intro">${o.length} warning aktif, ${esc2.length} di antaranya sudah tereskalasi. Data simulasi RS Panti Rapih; majukan tanggal sistem di kanan atas untuk melihat prioritas naik dan eskalasi berjalan otomatis.</p>
+ <div class="kpis"><div class="kpi" style="--c:var(--red)"><b>${kr.length}</b><span>Warning kritis</span></div><div class="kpi"><b>${o.length}</b><span>Warning aktif</span></div><div class="kpi" style="--c:var(--gold)"><b>${izNeed}<small class="mut" style="font-size:15px"> / ${S.izin.length}</small></b><span>Izin BAPETEN perlu tindakan</span></div><div class="kpi" style="--c:var(--teal)"><b>${skNeed}<small class="mut" style="font-size:15px"> / ${S.sk.length}</small></b><span>SK Tim perlu tindakan</span></div><div class="kpi" style="--c:var(--orange)"><b>${doc30}</b><span>Dokumen SDM ≤ 30 hari</span></div></div>
+ <div class="grid2"><section class="panel"><h2>Landasan waktu 90 hari</h2><p class="mut">Sisa masa berlaku setiap izin, dokumen SDM, SK tim, dan kalibrasi. Batang makin pendek, makin dekat kedaluwarsa.</p>
+ <div class="run">${runs.map(i=>{const p=tier(i.d);return `<div class="lb">${esc(i.label)}<small>${esc(i.kind2)}</small></div><div class="trk" data-p="${p}">${i.d>0?`<i class="bar" style="width:${i.d/90*100}%"></i><em style="left:${Math.min(i.d/90*100,78)}%">${i.d} hr</em>`:`<em style="left:0">${i.d===0?'habis hari ini':`lewat ${-i.d} hr`}</em>`}</div>`}).join('')}
+ <div></div><div class="axis"><span>Hari ini</span><span>30</span><span>60</span><span>90 hari</span></div></div></section>
+ <div style="display:grid;gap:22px;align-content:start"><section class="panel"><h2>Coba skenario</h2><p class="mut">Setiap skenario membuka formulir dengan analisis dampak sebelum disimpan.</p><div class="scen">
+ <button class="btn sm" data-sc="ppr">PPR mengundurkan diri</button><button class="btn sm" data-sc="mut">X-Ray pindah ke Radiologi 3</button><button class="btn sm" data-sc="kal">Kalibrasi C-Arm gagal</button><button class="btn sm" data-sc="ketua">Ketua Tim Code Blue pensiun</button></div></section>
+ <section class="panel"><h2>Kesiapan pelayanan</h2><p class="mut">Persentase persyaratan terpenuhi; satu persyaratan wajib gagal tetap memicu warning.</p><div class="rd">${SVC.map(v=>{const e=svcEval(v);const c=e.fail?'var(--red)':e.warn?'var(--gold)':'var(--ok)';return `<div class="row"><span>${v.n}</span><div class="meter"><i style="width:${e.pct}%;--c:${c}"></i></div><b>${e.pct}%</b></div>${e.fail?`<div class="flag">${e.fail} persyaratan wajib belum terpenuhi</div>`:''}`}).join('')}</div></section></div></div>
+ <section class="panel" style="margin-top:22px"><h2>Prioritas tindak lanjut</h2><p class="mut">Enam warning teratas menurut prioritas dan tingkat eskalasi. <a href="#ews">Buka semua</a></p><div class="wl">${top.map(wcard).join('')||'<p class="mut">Tidak ada warning aktif.</p>'}</div></section>`};
+
+R.ews=()=>{let l=S.tickets.slice();if(F.p!=='Semua')l=l.filter(t=>t.prio===F.p);if(F.st==='Aktif')l=l.filter(t=>t.st!=='Selesai');if(F.st==='Selesai')l=l.filter(t=>t.st==='Selesai');if(F.mine)l=l.filter(mine);
+ if(F.q){const q=F.q.toLowerCase();l=l.filter(t=>(t.title+t.cat+t.pic+t.id).toLowerCase().includes(q))}
+ l.sort((a,b)=>(a.st==='Selesai')-(b.st==='Selesai')||PR.indexOf(a.prio)-PR.indexOf(b.prio)||b.lvl-a.lvl);
+ const cnt=p=>openT().filter(t=>p==='Semua'||t.prio===p).length;
+ return `<p class="intro">Pusat notifikasi tertutup (closed-loop): setiap warning memiliki nomor tiket, PIC, target waktu, bukti tindak lanjut, dan verifikasi penyelesaian.</p>
+ <div class="tools">${['Semua',...PR].map(p=>`<button class="chip ${F.p===p?'on':''}" data-fp="${p}">${p} · ${cnt(p)}</button>`).join('')}</div>
+ <div class="tools"><select class="inp" id="fst">${['Aktif','Selesai','Semua'].map(s=>`<option ${F.st===s?'selected':''}>${s}</option>`).join('')}</select>
+ <label class="chip ${F.mine?'on':''}" style="display:inline-flex;align-items:center;gap:6px"><input type="checkbox" id="fmine" ${F.mine?'checked':''}> Tiket untuk ${esc(S.user)}</label>
+ <input class="inp" id="fq" placeholder="Cari judul, PIC, nomor tiket" value="${esc(F.q)}" style="flex:1;min-width:200px"></div>
+ <div class="wl">${l.map(wcard).join('')||'<p class="mut">Tidak ada warning yang cocok dengan filter.</p>'}</div>`};
+
+R.sdm=()=>`<p class="intro">Unit SDM cukup mengubah status pegawai; sistem menelusuri izin BAPETEN, SK tim, dan pelayanan yang terhubung lalu membuat warning otomatis.</p>
+ <div class="tools"><input class="inp" id="sq" placeholder="Cari nama, jabatan, unit" style="flex:1;max-width:380px"></div>
+ <div class="scroll"><table class="stack" id="sdmT"><thead><tr><th>Nama</th><th>Jabatan / unit</th><th>Status</th><th>Dokumen legalitas</th><th>Terhubung ke</th><th>Aksi</th></tr></thead><tbody>${S.sdm.map(s=>{
+ const links=[...S.izin.filter(z=>z.ppr.includes(s.id)).map(z=>'Izin '+al(z.alat).nama),...S.sk.filter(k=>k.ang.some(a=>a.id===s.id)).map(k=>'SK '+k.nama)];
+ return `<tr data-s="${esc((s.nama+s.jab+s.unit).toLowerCase())}"><td><b>${esc(s.nama)}</b></td><td>${esc(s.jab)}<div class="mut sm-t">${esc(s.unit)}</div></td><td>${s.st==='Aktif'?pill('ok','Aktif'):pill('Kritis',s.st)}</td>
+ <td><div class="docs">${s.dok.map(k=>k.exp?pill(s.st!=='Aktif'?'Informasi':tier(days(k.exp))||'ok',`${k.j}: ${fmt(k.exp)}`):pill('ok',`${k.j}: seumur hidup`)).join('')}</div></td>
+ <td class="sm-t">${links.map(esc).join('<br>')||'<span class="mut">—</span>'}</td><td><div class="docs">${s.st==='Aktif'?`<button class="btn sm" data-st="${s.id}">Ubah status</button><button class="btn sm" data-rn="${s.id}">Perbarui dokumen</button>`:'<span class="mut sm-t">Non-aktif</span>'}</div></td></tr>`}).join('')}</tbody></table></div>`;
+
+R.bapeten=()=>`<p class="intro">Izin pemanfaatan sumber radiasi pengion. Sistem tidak pernah mengubah izin menjadi tidak berlaku secara otomatis; perubahan SDM atau lokasi menghasilkan status <b>perlu evaluasi perizinan</b> untuk diverifikasi petugas berwenang.</p>
+ <div class="cards" style="margin-top:16px">${S.izin.map(z=>{const a=al(z.alat),c=cIzin(z.id),d=days(z.exp),p=tier(d);
+ return `<article class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><h3>${esc(a.nama)}</h3>${pill(sCol(c.s),c.m)}</div>
+ <div class="meta"><span>No. izin</span><b>${esc(z.no)}</b><span>Lokasi</span><span style="color:var(--ink)">${esc(z.ruang)}</span><span>Berlaku s/d</span><span style="color:var(--ink)">${fmt(z.exp)} ${p?pill(p,expLbl(z.exp)):''}</span>
+ <span>PPR</span><span style="color:var(--ink)">${z.ppr.map(i=>`${esc(sd(i).nama)} ${act(i)?'':pill('Kritis',sd(i).st)}`).join('<br>')}</span></div>
+ ${z.ev?`<div class="note" style="--c:var(--red)">Perlu evaluasi perizinan — menunggu verifikasi PPR dan Tim Perizinan.</div>`:''}${a.pindah?`<div class="note">Pengajuan pindah ke ${esc(a.pindah)} sedang diverifikasi.</div>`:''}
+ <div class="acts"><button class="btn sm" data-ppr="${z.id}">Tetapkan PPR</button><button class="btn sm" data-izr="${z.id}">Catat perpanjangan</button></div></article>`}).join('')}</div>`;
+
+R.sktim=()=>`<p class="intro">SK Direktur tentang pembentukan tim dan komite. Sistem memantau masa berlaku SK serta status setiap anggotanya; anggota yang keluar, pensiun, atau dimutasi otomatis memicu warning revisi SK.</p>
+ <div class="cards" style="margin-top:16px">${S.sk.map(k=>{const c=cSk(k.id),p=tier(days(k.exp));
+ return `<article class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><h3>${esc(k.nama)}</h3>${pill(sCol(c.s),c.m)}</div>
+ <div class="meta"><span>Nomor SK</span><b>${esc(k.no)}</b><span>Terbit</span><span style="color:var(--ink)">${fmt(k.tgl)}</span><span>Berlaku s/d</span><span style="color:var(--ink)">${fmt(k.exp)} ${p?pill(p,expLbl(k.exp)):''}</span></div>
+ <table><tbody>${k.ang.map(a=>`<tr><td style="padding:6px 0">${esc(sd(a.id).nama)}<div class="mut sm-t">${esc(a.peran)}</div></td><td style="padding:6px 0;text-align:right">${act(a.id)?pill('ok','Aktif'):pill('Kritis',sd(a.id).st)}</td></tr>`).join('')}</tbody></table>
+ <div class="acts"><button class="btn sm pri" data-skr="${k.id}">Terbitkan revisi / pembaruan SK</button></div></article>`}).join('')}</div>`;
+
+R.alat=()=>`<p class="intro">Inventaris alat medis yang terhubung ke izin BAPETEN dan jadwal kalibrasi. Pengajuan mutasi alat berizin baru mengubah lokasi setelah verifikasi ditutup.</p>
+ <div class="tools"><button class="btn pri" data-mut="">Ajukan mutasi alat</button></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Alat</th><th>Lokasi</th><th>Izin BAPETEN</th><th>Kalibrasi s/d</th><th>Status</th><th>Aksi</th></tr></thead><tbody>${S.alat.map(a=>{const p=tier(days(a.kal)),c=cAlat(a.id);
+ return `<tr><td><b>${esc(a.nama)}</b></td><td>${esc(a.ruang)}${a.pindah?`<div class="sm-t" style="color:var(--gold)">→ ${esc(a.pindah)} (diajukan)</div>`:''}</td><td>${a.izin?esc(iz(a.izin).no):'<span class="mut">Tidak memerlukan</span>'}</td><td>${fmt(a.kal)} ${p?pill(p,expLbl(a.kal)):''}</td><td>${pill(sCol(c.s),c.m)}</td><td><div class="docs"><button class="btn sm" data-mut="${a.id}">Mutasi</button><button class="btn sm" data-kal="${a.id}">Input kalibrasi</button></div></td></tr>`}).join('')}</tbody></table></div>`;
+
+R.kesiapan=()=>`<p class="intro">Monitoring kelengkapan persyaratan setiap pelayanan untuk kesiapan rekredensialing BPJS Kesehatan dan kerja sama penjamin. Persentase dihitung dari checklist; satu persyaratan wajib gagal tetap ditandai.</p>
+ <div class="cards" style="margin-top:16px">${SVC.map(v=>{const e=svcEval(v);const c=e.fail?'Kritis':e.warn?'Tinggi':'ok';
+ return `<article class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h3>${v.n}</h3><b style="font-size:24px;color:var(--c)" data-p="${c}">${e.pct}%</b></div><div class="meter"><i data-p="${c}" style="width:${e.pct}%;background:var(--c)"></i></div>
+ <table><tbody>${e.it.map(x=>`<tr><td style="padding:6px 0"><span class="mut sm-t">${x.g}</span><br>${esc(x.n)}</td><td style="padding:6px 0;text-align:right">${pill(sCol(x.s),x.s==='ok'?'Sesuai':x.m)}</td></tr>`).join('')}</tbody></table></article>`}).join('')}</div>`;
+
+R.aturan=()=>{const M=[['SDM mengundurkan diri / pensiun','Izin BAPETEN, SK tim, pelayanan','Kritis (izin) · Tinggi/Kritis (SK)'],['SDM mutasi unit','SIP, penugasan, izin, SK','Tinggi (izin) · Sedang (SK, penempatan)'],['SIP / SIB PPR / sertifikat akan habis','Legalitas pelayanan, izin BAPETEN','Berjenjang H-90 s.d. Hari H'],['SK tim akan habis','Kepatuhan tata kelola tim/komite','Berjenjang H-90 s.d. Hari H'],['Anggota SK tidak aktif','Keabsahan susunan tim','Tinggi · Kritis bila Ketua'],['Alat berizin berpindah ruangan','Inventaris, izin BAPETEN','Tinggi, saat pengajuan'],['Kalibrasi habis','Kelayakan penggunaan alat','Berjenjang H-90 s.d. Hari H'],['Hasil kalibrasi tidak memenuhi syarat','Status operasional alat','Kritis, segera setelah input'],['Izin BAPETEN akan habis','Alat dan pelayanan terkait','Berjenjang H-90 s.d. Hari H']];
+ const T=[['H-90','Informasi'],['H-60','Sedang'],['H-30','Tinggi'],['H-7','Mendesak'],['Hari H / lewat','Kritis']];
+ return `<p class="intro">Aturan yang dijalankan mesin warning pada prototipe ini, sesuai rancangan SIMPEL RS.</p>
+ <div class="grid2" style="margin-top:16px"><section class="panel"><h2>1. Matriks sinkronisasi</h2><div class="scroll" style="margin-top:10px"><table class="stack"><thead><tr><th>Perubahan data</th><th>Data terdampak</th><th>Warning</th></tr></thead><tbody>${M.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>
+ <div style="display:grid;gap:22px;align-content:start"><section class="panel"><h2>2. Jenjang waktu</h2><table style="margin-top:10px"><tbody>${T.map(([a,b])=>`<tr><td>${a}</td><td>${pill(b)}</td><td class="mut sm-t">Target ${DUE[b]} hari</td></tr>`).join('')}</tbody></table></section>
+ <section class="panel"><h2>3. Eskalasi</h2><ol style="margin:10px 0 0;padding-left:20px;font-size:14px"><li>Warning dan nomor tiket dibuat otomatis; PIC menerima notifikasi (dashboard, email, WhatsApp Gateway untuk Mendesak/Kritis).</li><li>Belum direspons 1 × 24 jam → kepala unit.</li><li>Kritis belum ditangani atau melewati target → manajemen.</li><li>Kondisi kritis langsung diberitahukan ke Direksi tanpa menunggu eskalasi rutin.</li><li>PIC mengunggah bukti, verifikator menyetujui, warning ditutup; riwayat tetap di audit trail.</li></ol></section></div></div>
+ <section class="panel" style="margin-top:22px"><h2>4. Data prototipe</h2><p class="mut">Data tersimpan di peramban ini saja. Atur ulang untuk kembali ke data simulasi awal.</p><button class="btn dan" id="reset">Atur ulang data simulasi</button></section>`};
+
+R.audit=()=>`<p class="intro">Setiap perubahan mencatat siapa, kapan, serta data sebelum dan sesudah. Notifikasi yang dikirim sistem tercatat di bawahnya.</p>
+ <section class="panel" style="margin-top:16px"><h2>Riwayat perubahan data</h2><div class="scroll" style="margin-top:10px"><table class="stack"><thead><tr><th>Waktu</th><th>Pengguna</th><th>Aksi</th><th>Objek</th><th>Sebelum</th><th>Sesudah</th></tr></thead><tbody>${S.audit.map(a=>`<tr><td style="white-space:nowrap">${esc(a.w)}</td><td>${esc(a.u)}</td><td>${esc(a.aksi)}</td><td>${esc(a.obj)}</td><td>${esc(a.seb)}</td><td>${esc(a.ses)}</td></tr>`).join('')||'<tr><td colspan="6" class="mut">Belum ada perubahan. Coba salah satu skenario di Dashboard.</td></tr>'}</tbody></table></div></section>
+ <section class="panel" style="margin-top:22px"><h2>Notifikasi terkirim (simulasi)</h2><div class="scroll" style="margin-top:10px"><table class="stack"><thead><tr><th>Waktu</th><th>Tiket</th><th>Penerima</th><th>Kanal</th><th>Pesan</th></tr></thead><tbody>${S.notif.slice(0,80).map(n=>`<tr><td style="white-space:nowrap">${esc(n.w)}</td><td>${pill(n.p,n.tk)}</td><td>${esc(n.to)}</td><td class="sm-t">${esc(n.ch)}</td><td>${esc(n.msg)}</td></tr>`).join('')}</tbody></table></div></section>`;
+
+/* ---------- modal ---------- */
+const modal=$('#modal'),mbox=$('#mbox');
+function openM(h){mbox.innerHTML=h+'';modal.hidden=false;mbox.querySelector('input,select,button')?.focus()}
+function closeM(){modal.hidden=true;mbox.innerHTML=''}
+modal.addEventListener('click',e=>{if(e.target===modal||e.target.dataset.x!==undefined)closeM()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.hidden)closeM()});
+const foot=(lbl,id,cls='pri')=>`<div class="mfoot"><button class="btn" data-x>Batal</button><button class="btn ${cls}" id="${id}">${lbl}</button></div>`;
+const impHtml=l=>l.length?`<div class="imp">${l.map(i=>`<div data-p="${i.prio}" style="border-left-color:var(--c)">${pill(i.prio)} <b>${esc(i.title)}</b><div class="mut sm-t">${esc(i.detail)}</div></div>`).join('')}</div>`:'<p class="mut sm-t">Tidak ada dampak terdeteksi.</p>';
+
+function ticketM(id){const t=S.tickets.find(x=>x.id===id);const st=['Terbuka','Proses','Verifikasi','Selesai'],ix=st.indexOf(t.st);
+ openM(`<div class="hd" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">${pill(t.prio)}<span class="mut sm-t">${t.id} · ${esc(t.cat)} · dibuat ${fmt(t.created)}</span></div>
+ <h2 style="margin-top:8px">${esc(t.title)}${t.exp?` <span class="mut" style="font-size:15px">· ${expLbl(t.exp)}</span>`:''}</h2><p>${esc(t.detail)}</p>
+ <div class="note" style="--c:var(--teal)"><b>Tindak lanjut yang diperlukan:</b> ${esc(t.action)}</div>
+ <div class="meta" style="display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px;margin-top:12px"><span class="mut">PIC</span><b>${esc(t.pic)}</b><span class="mut">Unit</span><span>${esc(t.unit)}</span><span class="mut">Target selesai</span><span>${fmt(t.due)}</span><span class="mut">Eskalasi</span><span>${['Belum','Kepala unit','Manajemen'][t.lvl]}</span>${t.bukti?`<span class="mut">Bukti</span><span>${esc(t.bukti)}</span>`:''}</div>
+ <div class="steps">${st.map((s,i)=>`<div class="${i===ix?'on':i<ix?'dn':''}">${s}</div>`).join('')}</div>
+ ${t.st==='Terbuka'?`<div class="mfoot"><button class="btn" data-x>Tutup</button><button class="btn pri" id="go">Mulai tindak lanjut</button></div>`:''}
+ ${t.st==='Proses'?`<label for="bk">Bukti tindak lanjut</label><textarea id="bk" placeholder="Contoh: surat permohonan perpanjangan No. ... telah dikirim"></textarea><label for="bf">Lampiran (opsional)</label><input type="file" id="bf" class="inp">${foot('Ajukan verifikasi','go')}`:''}
+ ${t.st==='Verifikasi'?`<div class="mfoot"><button class="btn" id="back">Kembalikan ke PIC</button><button class="btn pri" id="go">Setujui &amp; tutup</button></div>`:''}
+ <h3 style="margin-top:16px">Riwayat tiket</h3><ul class="log">${t.log.slice().reverse().map(l=>`<li>${esc(l.m)}<span>${esc(l.w)} · ${esc(l.u)}</span></li>`).join('')}</ul>`);
+ $('#go')?.addEventListener('click',()=>{
+  if(t.st==='Terbuka'){t.st='Proses';logT(t,'Tindak lanjut dimulai oleh PIC.');audit('Mulai tindak lanjut',t.id,'Terbuka','Proses')}
+  else if(t.st==='Proses'){const b=$('#bk').value.trim(),f=$('#bf').files[0];if(!b&&!f){toast('Isi bukti tindak lanjut terlebih dahulu');return}t.bukti=[b,f&&`lampiran ${f.name}`].filter(Boolean).join('; ');t.st='Verifikasi';logT(t,`Bukti diunggah: ${t.bukti}`);audit('Unggah bukti',t.id,'Proses','Verifikasi')}
+  else if(t.st==='Verifikasi'){closeT(t)}
+  render();ticketM(t.id)});
+ $('#back')?.addEventListener('click',()=>{t.st='Proses';logT(t,'Dikembalikan verifikator ke PIC untuk dilengkapi.');audit('Kembalikan tiket',t.id,'Verifikasi','Proses');render();ticketM(t.id)})}
+
+function impact(s,st,unit){const out=[];if(st==='Aktif'||(st==='Mutasi unit'&&unit===s.unit))return out;const leave=st!=='Mutasi unit';
+ S.izin.filter(z=>z.ppr.includes(s.id)).forEach(z=>{const sisa=z.ppr.filter(p=>p!==s.id&&act(p)).length;
+  out.push({prio:leave?'Kritis':'Tinggi',cat:'SDM → BAPETEN',title:`Evaluasi izin BAPETEN ${al(z.alat).nama}: PPR ${leave?st.toLowerCase():'dimutasi'}`,detail:`${s.nama} tercatat sebagai PPR pada izin ${z.no} (${z.ruang}). Sisa PPR aktif: ${sisa}.`,action:sisa?'Verifikasi kecukupan PPR dan kebutuhan perubahan data izin ke BAPETEN.':'Tetapkan PPR pengganti yang memiliki SIB aktif dan ajukan perubahan data izin ke BAPETEN.',pic:'PPR & Tim Perizinan',unit:'Radiologi',ref:'IZNEV:'+z.id,ev:z.id})});
+ S.sk.forEach(k=>{const m=k.ang.find(a=>a.id===s.id);if(!m)return;out.push({prio:leave?(m.peran==='Ketua'?'Kritis':'Tinggi'):'Sedang',cat:'SDM → SK Tim',title:`SK ${k.nama} perlu revisi keanggotaan`,detail:`${s.nama} menjabat ${m.peran} pada SK ${k.no}.`,action:'Usulkan pengganti dan siapkan revisi SK untuk ditandatangani Direktur.',pic:'Sekretariat Direksi',unit:k.nama,ref:'SKEV:'+k.id})});
+ SVC.filter(v=>v.sdm.includes(s.id)).forEach(v=>out.push({prio:leave?'Tinggi':'Sedang',cat:'SDM → Pelayanan',title:`Evaluasi kecukupan SDM pelayanan ${v.n}`,detail:`${s.nama} (${s.jab}) termasuk persyaratan SDM pelayanan ${v.n}.`,action:'Pastikan jadwal pelayanan, kewenangan klinis, dan persyaratan kerja sama penjamin tetap terpenuhi.',pic:'Kepala Unit & SDM',unit:v.n,ref:'SVC:'+v.n}));
+ if(!leave)out.push({prio:'Sedang',cat:'SDM → Legalitas',title:`Evaluasi penempatan ${s.nama}`,detail:`Mutasi ${s.unit} → ${unit}.`,action:'Verifikasi SIP, surat penugasan klinis, dan kompetensi di unit baru.',pic:'SDM & Komite terkait',unit,ref:'SDMEV:'+s.id});
+ return out}
+
+function statusM(id,pre){const s=sd(id);
+ openM(`<h2>Ubah status kepegawaian</h2><p class="mut">${esc(s.nama)} · ${esc(s.jab)} · ${esc(s.unit)}</p>
+ <label for="nst">Status baru</label><select id="nst" class="inp">${['Aktif','Mengundurkan diri','Mutasi unit','Pensiun'].map(x=>`<option ${x===(pre||'Aktif')?'selected':''}>${x}</option>`).join('')}</select>
+ <div id="uw" hidden><label for="nu">Unit tujuan</label><select id="nu" class="inp">${UNITS.filter(u=>u!==s.unit).map(u=>`<option>${u}</option>`).join('')}</select></div>
+ <h3 style="margin-top:16px">Analisis dampak otomatis</h3><div id="imp"></div>
+ <div class="note" style="margin-top:12px">Izin BAPETEN tidak dinyatakan tidak berlaku secara otomatis; statusnya menjadi <b>perlu evaluasi perizinan</b>.</div>${foot('Simpan &amp; buat warning','ok')}`);
+ const upd=()=>{const st=$('#nst').value;$('#uw').hidden=st!=='Mutasi unit';$('#imp').innerHTML=impHtml(impact(s,st,$('#nu').value))};
+ $('#nst').addEventListener('change',upd);$('#nu').addEventListener('change',upd);upd();
+ $('#ok').addEventListener('click',()=>{const st=$('#nst').value,u=$('#nu').value,l=impact(s,st,u);if(st==='Aktif'){closeM();return}
+  const seb=`${s.st} · ${s.unit}`;if(st==='Mutasi unit')s.unit=u;else s.st=st;audit('Ubah status SDM',s.nama,seb,`${s.st} · ${s.unit}`);
+  l.forEach(i=>{if(i.ev)iz(i.ev).ev=true;newTicket({kind:'Perubahan data',...i})});
+  if(st!=='Mutasi unit')S.tickets.filter(t=>t.ref.startsWith(`SDM:${s.id}:`)&&t.st!=='Selesai').forEach(t=>{t.st='Selesai';t.closed=tISO();logT(t,'Ditutup sistem: pegawai tidak lagi aktif, pemantauan dokumen dihentikan.')});
+  closeM();toast(`${l.length} warning dibuat dari analisis dampak`);location.hash='ews';render()})}
+
+function renewM(id){const s=sd(id),ds=s.dok.filter(k=>k.exp);
+ openM(`<h2>Perbarui dokumen legalitas</h2><p class="mut">${esc(s.nama)}</p><label for="dj">Dokumen</label><select id="dj" class="inp">${ds.map(k=>`<option>${esc(k.j)}</option>`).join('')}</select>
+ <label for="dn">Nomor baru</label><input id="dn" class="inp"><label for="de">Berlaku sampai</label><input id="de" type="date" class="inp" value="${iso(addD(today(),5*365))}">${foot('Simpan','ok')}`);
+ $('#ok').addEventListener('click',()=>{const k=s.dok.find(x=>x.j===$('#dj').value),no=$('#dn').value.trim(),e=$('#de').value;if(!no||!e){toast('Lengkapi nomor dan tanggal');return}
+  const seb=`${k.no} s/d ${fmt(k.exp)}`;toVerif(`SDM:${s.id}:${k.j}`,`${k.j} baru ${no} berlaku s/d ${fmt(e)}`);k.no=no;k.exp=e;audit(`Perbarui ${k.j}`,s.nama,seb,`${no} s/d ${fmt(e)}`);closeM();toast('Dokumen diperbarui; tiket terkait menunggu verifikasi');render()})}
+
+function pprM(id){const z=iz(id),c=S.sdm.filter(s=>s.st==='Aktif'&&s.dok.some(k=>k.j==='SIB PPR'&&k.exp&&days(k.exp)>0)&&!z.ppr.includes(s.id));
+ openM(`<h2>Tetapkan PPR</h2><p class="mut">Izin ${esc(z.no)} · ${esc(al(z.alat).nama)}</p><label for="pp">PPR pengganti / tambahan (SIB aktif)</label><select id="pp" class="inp">${c.map(s=>`<option value="${s.id}">${esc(s.nama)}</option>`).join('')||'<option value="">Tidak ada kandidat</option>'}</select>
+ <label><input type="checkbox" id="rm" checked> Keluarkan PPR yang tidak aktif dari daftar izin</label>${foot('Tetapkan','ok')}`);
+ $('#ok').addEventListener('click',()=>{const v=$('#pp').value;if(!v){closeM();return}const seb=z.ppr.map(i=>sd(i).nama).join(', ');if($('#rm').checked)z.ppr=z.ppr.filter(act);z.ppr.push(v);
+  audit('Tetapkan PPR',`Izin ${z.no}`,seb,z.ppr.map(i=>sd(i).nama).join(', '));toVerif('IZNEV:'+z.id,`PPR ditetapkan: ${sd(v).nama}`);closeM();toast('PPR ditetapkan; evaluasi izin menunggu verifikasi');render()})}
+
+function izrM(id){const z=iz(id);openM(`<h2>Catat perpanjangan izin BAPETEN</h2><p class="mut">${esc(al(z.alat).nama)} · izin saat ini ${esc(z.no)} s/d ${fmt(z.exp)}</p>
+ <label for="zn">Nomor izin baru</label><input id="zn" class="inp"><label for="ze">Berlaku sampai</label><input id="ze" type="date" class="inp">${foot('Simpan','ok')}`);
+ $('#ok').addEventListener('click',()=>{const no=$('#zn').value.trim(),e=$('#ze').value;if(!no||!e){toast('Lengkapi nomor dan tanggal');return}const seb=`${z.no} s/d ${fmt(z.exp)}`;
+  toVerif('IZN:'+z.id,`Izin baru ${no} berlaku s/d ${fmt(e)}`);z.no=no;z.exp=e;audit('Perpanjangan izin BAPETEN',al(z.alat).nama,seb,`${no} s/d ${fmt(e)}`);closeM();toast('Perpanjangan dicatat; tiket menunggu verifikasi');render()})}
+
+function skrM(id){const k=sk(id),off=k.ang.filter(a=>!act(a.id)),cand=S.sdm.filter(s=>s.st==='Aktif'&&!k.ang.some(a=>a.id===s.id));
+ openM(`<h2>Revisi / pembaruan SK</h2><p class="mut">${esc(k.nama)} · ${esc(k.no)}</p>
+ ${off.map(a=>`<label for="r_${a.id}">Pengganti ${esc(a.peran)} (${esc(sd(a.id).nama)} — ${esc(sd(a.id).st)})</label><select id="r_${a.id}" class="inp">${cand.map(s=>`<option value="${s.id}">${esc(s.nama)} · ${esc(s.jab)}</option>`).join('')}</select>`).join('')||'<p class="note" style="--c:var(--teal)">Semua anggota aktif. Revisi ini memperbarui nomor dan masa berlaku SK.</p>'}
+ <label for="kn">Nomor SK baru</label><input id="kn" class="inp" placeholder="Contoh: 150/SK/DIR/RSPR/XII/2026"><label for="ke">Berlaku sampai</label><input id="ke" type="date" class="inp" value="${iso(addD(today(),3*365))}">${foot('Terbitkan SK','ok')}`);
+ $('#ok').addEventListener('click',()=>{const no=$('#kn').value.trim(),e=$('#ke').value;if(!no||!e){toast('Lengkapi nomor dan tanggal SK');return}
+  const seb=`${k.no}; ${k.ang.map(a=>sd(a.id).nama).join(', ')}`;off.forEach(a=>{a.id=$('#r_'+a.id).value});
+  const b=`SK ${no} terbit ${fmt(tISO())}, berlaku s/d ${fmt(e)}`;toVerif('SK:'+k.id,b);toVerif('SKEV:'+k.id,b);k.no=no;k.tgl=tISO();k.exp=e;
+  audit('Revisi SK Tim',k.nama,seb,`${no}; ${k.ang.map(a=>sd(a.id).nama).join(', ')}`);closeM();toast('SK diterbitkan; tiket terkait menunggu verifikasi');render()})}
+
+function mutM(id,to){openM(`<h2>Ajukan mutasi alat</h2><label for="ma">Alat</label><select id="ma" class="inp">${S.alat.map(a=>`<option value="${a.id}" ${a.id===id?'selected':''}>${esc(a.nama)} — ${esc(a.ruang)}</option>`).join('')}</select>
+ <label for="mr">Ruang tujuan</label><select id="mr" class="inp">${RUANG.map(r=>`<option ${r.n===to?'selected':''}>${r.n}</option>`).join('')}</select><h3 style="margin-top:16px">Analisis dampak</h3><div id="imp"></div>${foot('Ajukan','ok')}`);
+ const calc=()=>{const a=al($('#ma').value),r=RUANG.find(x=>x.n===$('#mr').value);if(r.n===a.ruang)return[];if(!a.izin)return[];
+  return[{prio:'Tinggi',cat:'Alat → BAPETEN',title:`Perpindahan lokasi ${a.nama}`,detail:`Pengajuan pindah ${a.ruang} → ${r.n}. ${r.rad?'Ruang tujuan memiliki kajian shielding terverifikasi.':'Ruang tujuan BELUM memiliki kajian shielding dan izin lokasi terverifikasi.'}`,action:'Verifikasi kesesuaian izin, kajian shielding, dan persyaratan ruangan tujuan sebelum alat dipindahkan.',pic:'PPR & IPSRS',unit:'Radiologi',ref:'MUT:'+a.id}]};
+ const upd=()=>{const a=al($('#ma').value);$('#imp').innerHTML=a.izin?impHtml(calc()):'<p class="mut sm-t">Alat tidak terkait izin BAPETEN; lokasi inventaris langsung diperbarui.</p>'};
+ $('#ma').addEventListener('change',upd);$('#mr').addEventListener('change',upd);upd();
+ $('#ok').addEventListener('click',()=>{const a=al($('#ma').value),r=$('#mr').value;if(r===a.ruang){toast('Ruang tujuan sama dengan lokasi saat ini');return}
+  if(!a.izin){audit('Mutasi alat',a.nama,a.ruang,r);a.ruang=r;closeM();toast('Lokasi inventaris diperbarui');render();return}
+  a.pindah=r;iz(a.izin).ev=true;audit('Ajukan mutasi alat',a.nama,a.ruang,`${r} (menunggu verifikasi)`);calc().forEach(i=>newTicket({kind:'Perubahan data',...i}));closeM();toast('Pengajuan dibuat; lokasi berubah setelah tiket diverifikasi');location.hash='ews';render()})}
+
+function kalM(id,fail){const a=al(id);openM(`<h2>Input hasil kalibrasi</h2><p class="mut">${esc(a.nama)} · ${esc(a.ruang)}</p>
+ <label for="kh">Hasil</label><select id="kh" class="inp"><option>Memenuhi syarat</option><option ${fail?'selected':''}>Tidak memenuhi syarat</option></select>
+ <label for="ks">Nomor sertifikat / laporan</label><input id="ks" class="inp"><div id="kw"><label for="kx">Kalibrasi berlaku sampai</label><input id="kx" type="date" class="inp" value="${iso(addD(today(),365))}"></div>${foot('Simpan hasil','ok')}`);
+ const upd=()=>{$('#kw').hidden=$('#kh').value!=='Memenuhi syarat'};$('#kh').addEventListener('change',upd);upd();
+ $('#ok').addEventListener('click',()=>{const h=$('#kh').value,no=$('#ks').value.trim()||'tanpa nomor';
+  if(h==='Memenuhi syarat'){const e=$('#kx').value,seb=fmt(a.kal);toVerif('KAL:'+a.id,`Sertifikat kalibrasi ${no} s/d ${fmt(e)}`);toVerif('KALX:'+a.id,`Kalibrasi ulang memenuhi syarat (${no})`);a.kal=e;a.st='Laik';audit('Hasil kalibrasi: memenuhi',a.nama,seb,`s/d ${fmt(e)}`);toast('Kalibrasi dicatat; tiket terkait menunggu verifikasi')}
+  else{a.st='Tidak laik';audit('Hasil kalibrasi: tidak memenuhi',a.nama,'Laik','Tidak laik');newTicket({kind:'Perubahan data',prio:'Kritis',cat:'Alat → Kalibrasi',title:`Hasil kalibrasi ${a.nama} tidak memenuhi syarat`,detail:`Laporan ${no}. Alat berada di ${a.ruang}${a.izin?' dan terkait izin BAPETEN':''}.`,action:'Evaluasi penghentian penggunaan alat, siapkan alat pengganti, dan jadwalkan perbaikan serta kalibrasi ulang.',pic:'IPSRS / Elektromedis & Kepala Unit',unit:a.ruang,ref:'KALX:'+a.id});toast('Warning kritis dibuat');location.hash='ews'}
+  closeM();render()})}
+
+/* ---------- binding ---------- */
+function bindView(k){
+ view.querySelectorAll('[data-tk]').forEach(b=>b.addEventListener('click',()=>ticketM(b.dataset.tk)));
+ view.querySelectorAll('[data-sc]').forEach(b=>b.addEventListener('click',()=>{const s=b.dataset.sc;
+  if(s==='ppr')statusM('S02','Mengundurkan diri');if(s==='mut')mutM('A02','Radiologi 3 (baru)');if(s==='kal')kalM('A05',true);if(s==='ketua')statusM('S07','Pensiun')}));
+ view.querySelectorAll('[data-fp]').forEach(b=>b.addEventListener('click',()=>{F.p=b.dataset.fp;render()}));
+ $('#fst')?.addEventListener('change',e=>{F.st=e.target.value;render()});$('#fmine')?.addEventListener('change',e=>{F.mine=e.target.checked;render()});
+ const fq=$('#fq');if(fq)fq.addEventListener('change',e=>{F.q=e.target.value;render()});
+ $('#sq')?.addEventListener('input',e=>{const q=e.target.value.toLowerCase();view.querySelectorAll('#sdmT tbody tr').forEach(r=>r.hidden=!r.dataset.s.includes(q))});
+ const on=(a,f)=>view.querySelectorAll(`[data-${a}]`).forEach(b=>b.addEventListener('click',()=>f(b.dataset[a])));
+ on('st',id=>statusM(id));on('rn',renewM);on('ppr',pprM);on('izr',izrM);on('skr',skrM);on('mut',id=>mutM(id));on('kal',id=>kalM(id));
+ $('#reset')?.addEventListener('click',()=>{S=seed();F={p:'Semua',st:'Aktif',mine:false,q:''};toast('Data simulasi diatur ulang');location.hash='dashboard';render()})}
+document.querySelectorAll('[data-clk]').forEach(b=>b.addEventListener('click',()=>{const n=+b.dataset.clk;S.offset=n?S.offset+n:0;render();toast(n?`Tanggal sistem maju ${n} hari`:'Kembali ke hari ini')}));
+$('#role').addEventListener('change',e=>{S.user=e.target.value;render()});
+window.addEventListener('hashchange',render);
+render();
+}
+</script>
+</body>
+</html>
